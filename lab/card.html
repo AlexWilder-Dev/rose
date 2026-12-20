@@ -1,0 +1,32 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>card lab</title>
+<style>body{margin:0;background:#ddd;display:flex;gap:8px;flex-wrap:wrap} canvas{width:270px;height:480px}</style>
+</head><body>
+<script type="module">
+import '/src/styles/global.css';
+import { drawCardFrame, ensureFonts } from '/src/share/bloomCard.ts';
+import { paletteById } from '/src/art/rose.ts';
+const q = new URLSearchParams(location.search);
+const times = (q.get('t') || '1.2,2.6,4,7').split(',').map(Number);
+const data = {
+  eyebrow: 'Sophie’s week in bloom', weekLabel: '14–20 Dec', score: Number(q.get('score')||86), word: 'Flourishing', line: 'You showed up for yourself, again and again.',
+  bloom: Number(q.get('score')||86)/100, vitality: 0.95, palette: paletteById(q.get('p')||'blush'), seed: 4211,
+  habits: [
+    { emoji:'☀️', name:'Morning daylight', color:{base:'#F1B78E',deep:'#D2865A'}, days:['done','done','done','partial','done','done','done'] },
+    { emoji:'👟', name:'8,000 steps', color:{base:'#A8C09F',deep:'#6B8C66'}, days:['done','done','missed','done','done','done','partial'] },
+    { emoji:'💧', name:'Water', color:{base:'#A7C4DD',deep:'#6A93B6'}, days:['done','partial','done','done','done','done','done'] },
+    { emoji:'📖', name:'Read', color:{base:'#C3B1DA',deep:'#8B74B0'}, days:['done','missed','done','done','skipped','done','done'] },
+    { emoji:'✍️', name:'Journal', color:{base:'#E7A1AE',deep:'#C2677C'}, days:['done','done','done','done','done','missed','open'] },
+    { emoji:'💪', name:'Strength', color:{base:'#E7A1AE',deep:'#C2677C'}, days:['rest','done','rest','rest','done','rest','rest'] },
+  ],
+  dayLetters: ['M','T','W','T','F','S','S'],
+};
+await ensureFonts();
+for (const t of times) {
+  const c = document.createElement('canvas'); c.width = 1080; c.height = 1920; if (times.length === 1) { c.style.width = '540px'; c.style.height = '960px'; } document.body.append(c);
+  const t0 = performance.now();
+  drawCardFrame(c.getContext('2d'), t, data, 1080, 1920, 'full');
+  console.log(`t=${t} ${Math.round(performance.now()-t0)}ms`);
+}
+document.title = 'done';
+</script></body></html>

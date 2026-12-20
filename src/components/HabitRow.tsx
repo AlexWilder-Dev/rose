@@ -1,0 +1,61 @@
+import { motion } from 'motion/react';
+import { useEffect, useRef, useState } from 'react';
+import { increment, toggleDone } from '../lib/actions';
+import { formatAmount } from '../lib/parse';
+import type { TodayItem } from '../lib/scoring';
+import { colorOf } from '../lib/theme';
+import { useUI } from '../lib/ui';
+import { IconPlus } from './Icons';
+import { CheckDab, PetalBurst } from './Paint';
+
+export function HabitRow({ item, day }: { item: TodayItem; day: string }) {
+  const { habit: h, entry, fraction } = item;
+  const done = fraction >= 1;
+  const skipped = !!entry?.skip;
+  const c = colorOf(h.color);
+  const open = useUI((s) => s.open);
+  const [burst, setBurst] = useState(0);
+  const wasDone = useRef(done);
+
+  useEffect(() => {
+    if (done && !wasDone.current) setBurst(Date.now());
+    wasDone.current = done;
+  }, [done]);
+
+  let meta: string | null = null;
+  if (skipped) meta = 'Resting today';
+  else if (h.kind === 'count') meta = `${formatAmount(entry?.v ?? 0)} of ${formatAmount(h.target, h.unit)}`;
+  else if (h.schedule.type === 'weekly') meta = `${item.weeklyDone ?? 0} of ${h.schedule.times} this week${item.quotaMet ? ' · bonus round' : ''}`;
+  else if (h.cue) meta = `After I ${h.cue.replace(/^after i\s+/i, '')}`;
+
+  const label = done ? `${h.name}, done. Tap to undo.` : h.kind === 'count' ? `Complete ${h.name}` : `Mark ${h.name} done`;
+
+  return (
+    <motion.div
+      layout="position"
+      className={`habit ${done ? 'is-done' : ''} ${skipped ? 'is-skipped' : ''} ${item.quotaMet ? 'is-quiet' : ''}`}
+      style={{ ['--hc' as string]: c.base, ['--hc-soft' as string]: c.soft, ['--hc-deep' as string]: c.deep }}
+    >
+      <motion.span className="habit__wash" initial={false} animate={{ scaleX: done ? 1 : 0, opacity: done ? 1 : 0 }} transition={{ duration: done ? 0.7 : 0.35, ease: [0.22, 1, 0.36, 1] }} aria-hidden />
+      <button className="habit__dab" onClick={() => toggleDone(h, day)} aria-label={label} aria-pressed={done}>
+        <CheckDab done={done} progress={fraction} color={h.color} emoji={h.emoji} skipped={skipped} />
+        <PetalBurst color={h.color} trigger={burst} />
+      </button>
+      <button className="habit__body" onClick={() => open({ type: 'habit', id: h.id, day })}>
+        <span className="habit__name">{h.name}</span>
+        {meta && <span className="habit__meta">{meta}</span>}
+        {h.kind === 'count' && !skipped && (
+          <span className="habit__bar" aria-hidden>
+            <motion.span initial={false} animate={{ width: `${Math.min(100, fraction * 100)}%` }} transition={{ type: 'spring', stiffness: 140, damping: 22 }} />
+          </span>
+        )}
+      </button>
+      {h.kind === 'count' && !skipped && (
+        <motion.button className="habit__plus" whileTap={{ scale: 0.9 }} onClick={() => increment(h, day)} aria-label={`Add ${formatAmount(h.step, h.unit)}`}>
+          <IconPlus />
+          <span>{formatAmount(h.step)}</span>
+        </motion.button>
+      )}
+    </motion.div>
+  );
+}

@@ -1,0 +1,33 @@
+# Cloudflare Worker that delivers Rose's scheduled reminders via Web Push.
+# See README.md for the step-by-step deploy guide.
+name = "rose-reminders"
+main = "src/index.ts"
+compatibility_date = "2025-12-01"
+
+# Keep logs in the Cloudflare dashboard (Workers → rose-reminders → Logs).
+[observability]
+enabled = true
+
+# One Durable Object per subscriber holds their schedule and wakes up (alarm)
+# exactly when the next reminder is due.
+[[durable_objects.bindings]]
+name = "SUBSCRIBER"
+class_name = "Subscriber"
+
+# SQLite-backed Durable Objects are available on the Workers Free plan.
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Subscriber"]
+
+[vars]
+# Paste the public key printed by `npm run keys` (safe to share; the app uses it too).
+VAPID_PUBLIC_KEY = "REPLACE_WITH_YOUR_VAPID_PUBLIC_KEY"
+# How push services can reach you if something goes wrong. Use your own address.
+VAPID_SUBJECT = "mailto:hello@example.com"
+# Comma-separated origins allowed to call the API, e.g. "https://rose.example.app".
+# "*" allows any origin (each subscriber is still protected by its own token).
+ALLOWED_ORIGINS = "*"
+
+# The private key is a secret, never put it in this file:
+#   npx wrangler secret put VAPID_PRIVATE_KEY
+# For `npm run dev`, put it in a .dev.vars file instead (git-ignored).

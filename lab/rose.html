@@ -1,0 +1,30 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>rose lab</title>
+<style>body{margin:0;background:#f7f1e8;font:12px sans-serif} .grid{display:grid;grid-template-columns:repeat(var(--cols),1fr);gap:0} canvas{display:block;width:100%} .cell{position:relative} .cell span{position:absolute;left:6px;top:4px;color:#7a6a64}</style>
+</head><body><div id="root" class="grid"></div>
+<script type="module">
+import { drawRose, paletteById } from '/src/art/rose.ts';
+const q = new URLSearchParams(location.search);
+const blooms = (q.get('b') || '0,0.15,0.3,0.45,0.6,0.75,0.9,1').split(',').map(Number);
+const vits = (q.get('v') || '1').split(',').map(Number);
+const pal = paletteById(q.get('p') || 'blush');
+const size = Number(q.get('s') || 260);
+const seed = Number(q.get('seed') || 3);
+const quality = q.get('q') || 'full';
+const root = document.getElementById('root');
+root.style.setProperty('--cols', blooms.length);
+const dpr = 2;
+for (const v of vits) for (const b of blooms) {
+  const cell = document.createElement('div'); cell.className='cell';
+  const c = document.createElement('canvas');
+  const W = size, H = Math.round(size*1.25);
+  c.width = W*dpr; c.height = H*dpr; c.style.aspectRatio = `${W}/${H}`;
+  const ctx = c.getContext('2d'); ctx.scale(dpr,dpr);
+  const t0 = performance.now();
+  drawRose(ctx, {x:0,y:0,w:W,h:H}, {bloom:b, vitality:v, palette:pal, seed}, {quality, backdrop: q.has('bd')});
+  const dt = performance.now()-t0;
+  const s = document.createElement('span'); s.textContent = `b${b} v${v} ${dt.toFixed(0)}ms`;
+  cell.append(c, s); root.append(cell);
+}
+document.title='done';
+</script></body></html>
