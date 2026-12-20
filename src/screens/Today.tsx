@@ -177,7 +177,13 @@ function SlotGroup({ slot, items, day, current }: { slot: Slot; items: TodayItem
       </button>
       <AnimatePresence initial={false}>
         {expanded && (
-          <motion.div className="slot__items" initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}>
+          <motion.div
+            className="slot__items"
+            initial={{ height: 0, opacity: 0, overflow: 'hidden' }}
+            animate={{ height: 'auto', opacity: 1, transitionEnd: { overflow: 'visible' } }}
+            exit={{ height: 0, opacity: 0, overflow: 'hidden' }}
+            transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
+          >
             {items.map((it) => (
               <HabitRow key={it.habit.id} item={it} day={day} />
             ))}

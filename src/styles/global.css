@@ -541,13 +541,16 @@ textarea.input {
 }
 
 .row__title {
+  display: block;
   font-weight: 600;
 }
 
 .row__sub {
+  display: block;
   font-size: 13.5px;
   color: var(--ink-2);
   margin-top: 1px;
+  line-height: 1.4;
 }
 
 .section-title {

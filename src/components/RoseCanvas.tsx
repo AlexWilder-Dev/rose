@@ -71,13 +71,11 @@ export function RoseCanvas({ bloom, vitality, palette, seed, growIn, memoryKey, 
     const target = { bloom, vitality };
     let from = shown.current;
     if (!from) {
-      const remembered = memoryKey ? sessionStorage.getItem(`rose:${memoryKey}`) : null;
-      if (remembered) {
-        try {
-          from = JSON.parse(remembered);
-        } catch {
-          from = null;
-        }
+      try {
+        const remembered = memoryKey ? sessionStorage.getItem(`rose:${memoryKey}`) : null;
+        if (remembered) from = JSON.parse(remembered);
+      } catch {
+        from = null;
       }
       if (!from) from = growIn ? { bloom: Math.max(0, bloom - 0.35), vitality } : target;
     }
@@ -107,7 +105,11 @@ export function RoseCanvas({ bloom, vitality, palette, seed, growIn, memoryKey, 
       };
       anim.current = requestAnimationFrame(step);
     }
-    if (memoryKey) sessionStorage.setItem(`rose:${memoryKey}`, JSON.stringify(target));
+    try {
+      if (memoryKey) sessionStorage.setItem(`rose:${memoryKey}`, JSON.stringify(target));
+    } catch {
+      /* storage may be unavailable (private mode, embedded previews) */
+    }
     return () => {
       if (anim.current !== null) cancelAnimationFrame(anim.current);
       anim.current = null;

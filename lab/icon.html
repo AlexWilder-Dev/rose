@@ -1,0 +1,69 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>icon</title>
+<style>html,body{margin:0;background:transparent} canvas{display:block}</style></head>
+<body><canvas id="c"></canvas>
+<script type="module">
+import '/src/styles/global.css';
+import { drawRose, paletteById } from '/src/art/rose.ts';
+import { blobOutline, grainCanvas, wash } from '/src/art/watercolor.ts';
+const q = new URLSearchParams(location.search);
+const kind = q.get('kind') || 'icon';
+const W = Number(q.get('w') || 512), H = Number(q.get('h') || W);
+const c = document.getElementById('c'); c.width = W; c.height = H; c.style.width = W + 'px'; c.style.height = H + 'px';
+const g = c.getContext('2d');
+const pal = paletteById('blush');
+await document.fonts.load('320 100px "Fraunces Variable"');
+
+function paper() {
+  g.fillStyle = '#f8f2ea'; g.fillRect(0, 0, W, H);
+  const m = Math.min(W, H);
+  const glow = (x, y, r, col, seed) => {
+    const gr = g.createRadialGradient(x, y, 0, x, y, r);
+    gr.addColorStop(0, col); gr.addColorStop(1, col.replace(/[\d.]+\)$/, '0)'));
+    wash(g, blobOutline(x, y, r, r * 0.9, seed, 0.2, 36), { fill: gr, seed, amp: m * 0.01, layers: 3, bodyAlpha: 0.8, glazeAlpha: 0.2 });
+  };
+  glow(W * 0.78, H * 0.12, m * 0.6, 'hsla(20, 80%, 86%, 0.55)', 3);
+  glow(W * 0.2, H * 0.85, m * 0.55, 'hsla(110, 30%, 84%, 0.45)', 4);
+  glow(W * 0.5, H * 0.45, m * 0.5, 'hsla(350, 70%, 90%, 0.7)', 5);
+  const pat = g.createPattern(grainCanvas(), 'repeat');
+  pat.setTransform(new DOMMatrix([m / 400, 0, 0, m / 400, 0, 0]));
+  g.globalAlpha = 0.25; g.globalCompositeOperation = 'multiply'; g.fillStyle = pat; g.fillRect(0, 0, W, H);
+  g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+}
+
+// a rose head filling `frac` of the square, centred
+function head(cx, cy, size, layerOnly = false) {
+  const off = document.createElement('canvas');
+  const unit = size * 1.42;
+  const w = unit, h = unit / 0.78;
+  off.width = Math.ceil(w); off.height = Math.ceil(h);
+  const og = off.getContext('2d');
+  drawRose(og, { x: 0, y: 0, w, h }, { bloom: 0.93, vitality: 1, palette: pal, seed: Number(q.get('seed') || 4) }, { quality: 'full', fadeStem: true });
+  // head centre sits around 34% down the area
+  g.drawImage(off, cx - w / 2, cy - h * 0.335);
+  return off;
+}
+
+if (kind === 'icon') { paper(); head(W / 2, H * 0.53, W * 0.86); }
+if (kind === 'maskable') { paper(); head(W / 2, H * 0.53, W * 0.62); }
+if (kind === 'badge') {
+  document.documentElement.style.background = 'transparent';
+  document.body.style.background = 'transparent';
+  head(W / 2, H * 0.53, W * 0.95);
+  g.globalCompositeOperation = 'source-in'; g.fillStyle = '#ffffff'; g.fillRect(0, 0, W, H);
+}
+if (kind === 'splash') {
+  paper();
+  const m = Math.min(W, H);
+  const unit = m * 0.9; const w = unit, h = unit / 0.78;
+  const off = document.createElement('canvas'); off.width = w; off.height = h;
+  drawRose(off.getContext('2d'), { x: 0, y: 0, w, h }, { bloom: 0.55, vitality: 1, palette: pal, seed: 4 }, { quality: 'full' });
+  g.drawImage(off, (W - w) / 2, H * 0.42 - h * 0.5);
+  g.fillStyle = '#3b2f33'; g.textAlign = 'center';
+  g.font = `320 ${m * 0.16}px "Fraunces Variable"`;
+  g.fillText('Rose', W / 2, H * 0.42 + h * 0.5 + m * 0.12);
+  g.fillStyle = '#b25a72'; g.font = `italic 360 ${m * 0.05}px "Fraunces Variable"`;
+  g.fillText('gentle habits, in bloom', W / 2, H * 0.42 + h * 0.5 + m * 0.2);
+}
+document.title = 'done';
+</script></body></html>

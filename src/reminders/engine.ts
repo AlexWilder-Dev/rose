@@ -190,9 +190,14 @@ export function planReminders(input: PlanInput): PlannedNotification[] {
     }
     if (inactive >= 6) continue; // a quiet day before the last note
 
+    const ws = weekStart(day, input.weekStartsOn);
+    const weekEnds = s.weeklyBloom && weekDays(ws)[6] === day && !input.gathered.has(ws);
+    const bloomMinute = Math.min(Math.max(times.evening + 45, 18 * 60 + 30), 21 * 60);
+
     if (inactive >= 2) {
-      // she's been away: one warm note a day at her best time
-      push(day, times[primary], 'comeback', 'comeback', pending(active, input.logs, day, 'any', false).slice(0, 1));
+      // she's been away: one warm note a day at her best time (the week's bloom on its last day)
+      if (weekEnds) push(day, bloomMinute, 'weekly', 'weekly', [], '&go=reflect');
+      else push(day, times[primary], 'comeback', 'comeback', pending(active, input.logs, day, 'any', false).slice(0, 1));
       continue;
     }
 
@@ -218,13 +223,7 @@ export function planReminders(input: PlanInput): PlannedNotification[] {
     }
 
     // the end of the week: invite her to gather the bloom
-    if (s.weeklyBloom) {
-      const ws = weekStart(day, input.weekStartsOn);
-      if (weekDays(ws)[6] === day && !input.gathered.has(ws)) {
-        const minute = Math.min(Math.max(times.evening + 45, 18 * 60 + 30), 21 * 60);
-        push(day, minute, 'weekly', 'weekly', [], '&go=reflect');
-      }
-    }
+    if (weekEnds) push(day, bloomMinute, 'weekly', 'weekly', [], '&go=reflect');
   }
 
   return plan.sort((a, b) => a.at - b.at).slice(0, 60);
