@@ -34,8 +34,12 @@ export interface Habit {
 
 export interface DayEntry {
   v: number;
-  /** minute of day it was last progressed (for learning reminder timing) */
+  /** minute of day it was last progressed on the day itself (for learning reminder timing) */
   t?: number;
+  /** when it was last progressed (epoch ms) */
+  at?: number;
+  /** when it reached its goal (epoch ms); unknown for things filled in later, and she can correct it */
+  doneAt?: number;
   /** a planned rest — not expected that day */
   skip?: boolean;
 }

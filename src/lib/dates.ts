@@ -92,3 +92,15 @@ export function seedForWeek(week: string): number {
   for (const c of week) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0;
   return (h % 9973) + 1;
 }
+
+/** A time in her phone's own style, e.g. "07:42" or "7:42 am". */
+export function timeLabel(ms: number): string {
+  return new Date(ms).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+}
+
+/** Epoch ms for a minute of a given day. */
+export function atMinute(day: string, minutes: number): number {
+  const d = parseKey(day);
+  d.setHours(Math.floor(minutes / 60), minutes % 60, 0, 0);
+  return d.getTime();
+}

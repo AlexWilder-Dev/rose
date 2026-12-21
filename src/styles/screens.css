@@ -489,6 +489,30 @@
   font-size: 14px;
 }
 
+.donetime {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 14px;
+}
+
+.recent {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  display: grid;
+  gap: 2px;
+}
+
+.recent__row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 14px;
+  padding: 5px 0;
+  font-variant-numeric: tabular-nums;
+}
+
 .restrow {
   display: flex;
   align-items: center;

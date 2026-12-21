@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
-import { dateKey, minutesOfDay } from './dates';
+import { atMinute, dateKey, minutesOfDay } from './dates';
 import type { LibraryHabit } from './library';
 import type { DayEntry, Habit, Logs, PlannedNotification, PushRegistration, ReminderState, Settings, WeekReport } from './types';
 
@@ -41,6 +41,8 @@ interface Actions {
   reorder: (ids: string[]) => void;
   setValue: (day: string, id: string, v: number) => void;
   toggleSkip: (day: string, id: string) => void;
+  /** correct when a habit was done (minutes after midnight on that day) */
+  setDoneTime: (day: string, id: string, minutes: number) => void;
   saveReport: (r: WeekReport) => void;
   setNote: (week: string, note: string) => void;
   updateSettings: (patch: Partial<Settings>) => void;
@@ -134,12 +136,30 @@ export const useStore = create<Store>()(
       setValue: (day, id, v) =>
         set((s) => {
           const prev = s.logs[day]?.[id];
-          const entry: DayEntry = { v: Math.max(0, Math.round(v * 1000) / 1000), t: minutesOfDay() };
-          if (prev?.skip && v > 0) delete entry.skip;
+          const target = s.habits.find((h) => h.id === id)?.target ?? 1;
+          const now = Date.now();
+          const onTheDay = day === dateKey(new Date(now));
+          const entry: DayEntry = { v: Math.max(0, Math.round(v * 1000) / 1000), at: now };
+          // only things ticked off on the day itself teach Rose her rhythm
+          if (onTheDay) entry.t = minutesOfDay(new Date(now));
+          else if (prev?.t !== undefined) entry.t = prev.t;
+          if (entry.v >= target) {
+            const wasDone = !!prev && !prev.skip && prev.v >= target;
+            const doneAt = wasDone ? prev.doneAt : onTheDay ? now : undefined;
+            if (doneAt !== undefined) entry.doneAt = doneAt;
+          }
           const dayLogs = { ...(s.logs[day] ?? {}) };
           if (entry.v === 0) delete dayLogs[id];
           else dayLogs[id] = entry;
           return { logs: { ...s.logs, [day]: dayLogs } };
+        }),
+
+      setDoneTime: (day, id, minutes) =>
+        set((s) => {
+          const prev = s.logs[day]?.[id];
+          if (!prev || prev.skip) return {};
+          const entry: DayEntry = { ...prev, doneAt: atMinute(day, minutes), t: minutes };
+          return { logs: { ...s.logs, [day]: { ...s.logs[day], [id]: entry } } };
         }),
 
       toggleSkip: (day, id) =>

@@ -4,7 +4,7 @@ import { HabitOptions, scheduleText, type HabitDraft } from '../components/Habit
 import { IconArchive, IconEdit, IconMinus, IconPlus, IconTrash } from '../components/Icons';
 import { Sheet } from '../components/Sheet';
 import { increment, skipToday, tend, toggleDone } from '../lib/actions';
-import { addDays, dateKey, dayLetter, dayOfWeek, weekStart } from '../lib/dates';
+import { addDays, dateKey, dayLetter, dayOfWeek, dayShort, formatClock, shortDate, timeLabel, weekStart } from '../lib/dates';
 import { haptic } from '../lib/haptics';
 import { EVIDENCE_LABEL, libraryById, SLOT_LABEL } from '../lib/library';
 import { formatAmount } from '../lib/parse';
@@ -81,6 +81,10 @@ function HabitDetail({ habit: h, day, onEdit, onClose }: { habit: Habit; day: st
                 </button>
               )}
             </div>
+          )}
+          {done && <DoneTime habit={h} day={day} doneAt={entry?.doneAt} />}
+          {!done && !skipped && entry?.at && entry.v > 0 && dateKey(new Date(entry.at)) === day && (
+            <p className="donetime muted">Last added at {timeLabel(entry.at)}</p>
           )}
           <button className="restrow" onClick={() => skipToday(h, day)} aria-pressed={skipped}>
             <span className="toggle" role="switch" aria-checked={skipped} />
@@ -202,7 +206,57 @@ function History({ habit: h }: { habit: Habit }) {
           </div>
         ))}
       </div>
+      <Recent habit={h} />
     </div>
+  );
+}
+
+/** The last few times it was done, with the time when Rose knows it. */
+function Recent({ habit: h }: { habit: Habit }) {
+  const logs = useStore((s) => s.logs);
+  const today = dateKey();
+  const rows: Array<{ day: string; doneAt?: number }> = [];
+  for (let i = 0; i < 60 && rows.length < 6; i++) {
+    const d = addDays(today, -i);
+    const e = logs[d]?.[h.id];
+    if (e && fraction(h, e) >= 1) rows.push({ day: d, doneAt: e.doneAt });
+  }
+  if (!rows.length) return null;
+  const dayName = (d: string) => (d === today ? 'Today' : d === addDays(today, -1) ? 'Yesterday' : `${dayShort(dayOfWeek(d))} ${shortDate(d)}`);
+  return (
+    <div className="recent">
+      <p className="field__label">Recently</p>
+      {rows.map((r) => (
+        <div key={r.day} className="recent__row">
+          <span>{dayName(r.day)}</span>
+          <span className="muted">{r.doneAt ? timeLabel(r.doneAt) : '—'}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function DoneTime({ habit: h, day, doneAt }: { habit: Habit; day: string; doneAt?: number }) {
+  const setDoneTime = useStore((s) => s.setDoneTime);
+  const value = doneAt ? formatClock(new Date(doneAt).getHours() * 60 + new Date(doneAt).getMinutes()) : '';
+  return (
+    <label className="donetime">
+      <span>
+        <strong>Done at</strong>
+        <span className="muted"> · {doneAt ? 'change it if you did it earlier' : 'add the time if you remember'}</span>
+      </span>
+      <input
+        className="input time-input"
+        type="time"
+        value={value}
+        aria-label={`Time ${h.name} was done`}
+        onChange={(e) => {
+          if (!e.target.value) return;
+          const [hh, mm] = e.target.value.split(':').map(Number);
+          setDoneTime(day, h.id, hh * 60 + mm);
+        }}
+      />
+    </label>
   );
 }
 

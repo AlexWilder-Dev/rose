@@ -1,6 +1,7 @@
 import { motion } from 'motion/react';
 import { useEffect, useRef, useState } from 'react';
 import { increment, toggleDone } from '../lib/actions';
+import { dateKey, timeLabel } from '../lib/dates';
 import { formatAmount } from '../lib/parse';
 import type { TodayItem } from '../lib/scoring';
 import { colorOf } from '../lib/theme';
@@ -22,10 +23,15 @@ export function HabitRow({ item, day }: { item: TodayItem; day: string }) {
     wasDone.current = done;
   }, [done]);
 
+  const doneTime = done && entry?.doneAt ? timeLabel(entry.doneAt) : null;
+  const lastTime = !done && entry?.at && (entry.v ?? 0) > 0 && dateKey(new Date(entry.at)) === day ? timeLabel(entry.at) : null;
+  const doneText = doneTime ? `Done at ${doneTime}` : 'Done';
+
   let meta: string | null = null;
   if (skipped) meta = 'Resting today';
-  else if (h.kind === 'count') meta = `${formatAmount(entry?.v ?? 0)} of ${formatAmount(h.target, h.unit)}`;
-  else if (h.schedule.type === 'weekly') meta = `${item.weeklyDone ?? 0} of ${h.schedule.times} this week${item.quotaMet ? ' · bonus round' : ''}`;
+  else if (h.kind === 'count') meta = `${formatAmount(entry?.v ?? 0)} of ${formatAmount(h.target, h.unit)}${doneTime ? ` · done at ${doneTime}` : lastTime ? ` · last at ${lastTime}` : ''}`;
+  else if (h.schedule.type === 'weekly') meta = `${done ? `${doneText} · ` : ''}${item.weeklyDone ?? 0} of ${h.schedule.times} this week${item.quotaMet ? ' · bonus round' : ''}`;
+  else if (done) meta = doneText;
   else if (h.cue) meta = `After I ${h.cue.replace(/^after i\s+/i, '')}`;
 
   const label = done ? `${h.name}, done. Tap to undo.` : h.kind === 'count' ? `Complete ${h.name}` : `Mark ${h.name} done`;
