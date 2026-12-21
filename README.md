@@ -35,16 +35,21 @@ npm run build      # production PWA in dist/
 
 ## Put it online (so she can install it)
 
-Any static host works, because the app is plain files in `dist/`. Cloudflare
-Pages is free and sits next to the reminder worker:
+**GitHub Pages:** the workflow in `.github/workflows/pages.yml` builds and
+publishes the app on every push to `main`. Turn it on under the repo's
+Settings › Pages › Build and deployment › Source: **GitHub Actions**. (Pages on
+a private repo needs a paid GitHub plan.) The app appears at
+`https://<your-username>.github.io/rose/`.
+
+**Cloudflare Pages** is free and sits next to the reminder worker:
 
 ```bash
 npm run build
 npx wrangler pages deploy dist --project-name rose
 ```
 
-GitHub Pages, Netlify and Vercel also work. The build uses relative paths, so
-it can live at a sub-path like `/rose/`.
+Netlify and Vercel also work. The build uses relative paths, so it can live at
+a sub-path like `/rose/`.
 
 ### Installing on her iPhone
 
