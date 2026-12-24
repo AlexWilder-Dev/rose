@@ -21,7 +21,7 @@ for (const v of vits) for (const b of blooms) {
   c.width = W*dpr; c.height = H*dpr; c.style.aspectRatio = `${W}/${H}`;
   const ctx = c.getContext('2d'); ctx.scale(dpr,dpr);
   const t0 = performance.now();
-  drawRose(ctx, {x:0,y:0,w:W,h:H}, {bloom:b, vitality:v, palette:pal, seed}, {quality, backdrop: q.has('bd')});
+  drawRose(ctx, {x:0,y:0,w:W,h:H}, {bloom:b, vitality:v, palette:pal, seed, wilt: Number(q.get('wilt')||0)}, {quality, backdrop: q.has('bd'), headless: q.has('headless')});
   const dt = performance.now()-t0;
   const s = document.createElement('span'); s.textContent = `b${b} v${v} ${dt.toFixed(0)}ms`;
   cell.append(c, s); root.append(cell);

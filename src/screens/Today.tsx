@@ -1,9 +1,12 @@
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, motion, useAnimationControls } from 'motion/react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { HabitRow } from '../components/HabitRow';
 import { IconChevron, IconGear, SLOT_ICON } from '../components/Icons';
 import { WeekStrip } from '../components/Chrome';
+import { LilyScene, type LilyPhase, type SceneGeometry } from '../components/LilyScene';
 import { RoseCanvas } from '../components/RoseCanvas';
+import { haptic } from '../lib/haptics';
+import { useReducedMotion } from '../lib/hooks';
 import { dayLong, dayOfWeek, longDate, partOfDay, seedForWeek, shortDate } from '../lib/dates';
 import { useClock, useWeekSummary } from '../lib/hooks';
 import { SLOT_LABEL } from '../lib/library';
@@ -45,6 +48,7 @@ export function Today() {
   const setViewDay = useUI((s) => s.setViewDay);
   const open = useUI((s) => s.open);
   const celebrate = useUI((s) => s.celebrate);
+  const lily = useLilyVisit();
   const week = useWeekSummary();
   const viewDay = viewDayRaw && viewDayRaw <= clock.today && viewDayRaw >= week.start ? viewDayRaw : clock.today;
   const isToday = viewDay === clock.today;
@@ -96,9 +100,27 @@ export function Today() {
       </header>
       <h1 className="screen__title display today__greet">{greeting(clock.minutes, settings.name)}</h1>
 
-      <div className="hero" ref={heroRef}>
+      <div className="hero" ref={(el) => { heroRef.current = el; lily.heroRef.current = el; }}>
         <div className="hero__glow" aria-hidden />
-        <RoseCanvas className="hero__rose" bloom={bloom} vitality={vitality} palette={settings.palette} seed={seed} growIn memoryKey="today" label={`Your rose: ${bloomStage(bloom).toLowerCase()}`} />
+        <motion.div ref={lily.tapRef} className="hero__tap" animate={lily.boop} onClick={lily.onTap}>
+          <RoseCanvas
+            key={lily.regrowKey}
+            className="hero__rose"
+            bloom={bloom}
+            vitality={vitality}
+            palette={settings.palette}
+            seed={seed}
+            wilt={lily.phase === 'wilt' || lily.phase === 'eaten' ? 1 : 0}
+            headless={lily.phase === 'eaten'}
+            duration={lily.phase === 'wilt' ? 1300 : undefined}
+            growIn
+            growFrom={lily.regrowKey > 0 ? 0.02 : undefined}
+            memoryKey="today"
+            onHead={lily.onHead}
+            label={`Your rose: ${bloomStage(bloom).toLowerCase()}`}
+          />
+        </motion.div>
+        {lily.phase && <LilyScene getGeometry={lily.geometry} onPhase={lily.setPhase} onDone={lily.done} />}
         <Sparkles trigger={celebrate} />
         <div className="hero__caption">
           <p className="hero__stage display">{bloomStage(bloom)}</p>
@@ -147,6 +169,61 @@ export function Today() {
       )}
     </div>
   );
+}
+
+/**
+ * A secret: tap the rose five times quickly and Lily — a very good girl — pays a visit.
+ * The rose wilts, she eats it and runs off; it grows back. Habits are untouched.
+ */
+function useLilyVisit() {
+  const reduced = useReducedMotion();
+  const [phase, setPhase] = useState<LilyPhase | null>(null);
+  const [regrowKey, setRegrowKey] = useState(0);
+  const taps = useRef<number[]>([]);
+  const head = useRef({ x: 0, y: 0 });
+  const tapRef = useRef<HTMLDivElement>(null);
+  const heroRef = useRef<HTMLDivElement | null>(null);
+  const boop = useAnimationControls();
+
+  const onTap = () => {
+    if (phase) return;
+    void boop.start({ scale: [1, 0.975, 1.01, 1], transition: { duration: 0.32 } });
+    const now = Date.now();
+    taps.current = [...taps.current.filter((t) => now - t < 2200), now];
+    if (taps.current.length < 5) {
+      haptic('soft');
+      return;
+    }
+    taps.current = [];
+    if (reduced) {
+      useUI.getState().showToast('Lily says hi 🐾');
+      return;
+    }
+    setPhase('wilt');
+  };
+
+  const geometry = (): SceneGeometry | null => {
+    const hero = heroRef.current?.getBoundingClientRect();
+    const box = tapRef.current?.getBoundingClientRect();
+    if (!hero || !box) return null;
+    return {
+      width: hero.width,
+      groundY: box.bottom - hero.top - 6,
+      head: { x: box.left - hero.left + head.current.x, y: box.top - hero.top + head.current.y },
+    };
+  };
+
+  const onPhase = (p: LilyPhase) => {
+    if (p === 'regrow') setRegrowKey((k) => k + 1);
+    setPhase(p);
+  };
+
+  const done = () => {
+    setPhase(null);
+    useUI.getState().showToast('Lily was here 🐾 Your rose grew back.');
+  };
+
+  return { phase, setPhase: onPhase, regrowKey, onTap, boop, tapRef, heroRef, geometry, done, onHead: (p: { x: number; y: number }) => (head.current = p) };
 }
 
 function SlotGroup({ slot, items, day, current }: { slot: Slot; items: TodayItem[]; day: string; current: boolean }) {

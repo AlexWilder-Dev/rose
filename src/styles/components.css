@@ -693,3 +693,209 @@
   padding: 12px 20px calc(var(--safe-bottom) + 14px);
   background: linear-gradient(to bottom, rgba(248, 242, 234, 0), var(--paper) 30%);
 }
+
+/* ── Lily's visit ──────────────────────────────────────────────────────── */
+
+.hero__tap {
+  position: relative;
+  flex: 1;
+  width: 100%;
+  max-width: 360px;
+  display: flex;
+  -webkit-touch-callout: none;
+}
+
+.hero__tap .hero__rose {
+  flex: 1;
+}
+
+.lily-scene {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.lily-scene__dog {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 130px;
+  height: 125px;
+  will-change: transform;
+}
+
+.lily-scene__bob {
+  width: 100%;
+  height: 100%;
+}
+
+.lily-scene__bob--trot {
+  animation: lily-bob 0.26s ease-in-out infinite alternate;
+}
+
+.lily-scene__bob--run {
+  animation: lily-bob 0.15s ease-in-out infinite alternate;
+}
+
+.lily-scene__bit {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 12px;
+  height: 16px;
+  margin: -8px 0 0 -6px;
+  border-radius: 60% 60% 60% 60% / 80% 80% 40% 40%;
+}
+
+.lily {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.lily-leg,
+.lily-tail,
+.lily-head,
+.lily-ear,
+.lily-mouth {
+  transform-box: fill-box;
+}
+
+.lily-leg {
+  transform-origin: 50% 0%;
+  transition: transform 0.18s ease;
+}
+
+.lily-tail {
+  transform-origin: 80% 92%;
+  animation: lily-wag 0.5s ease-in-out infinite alternate;
+}
+
+.lily-head {
+  transform-origin: 50% 92%;
+  transition: transform 0.25s ease;
+}
+
+.lily-ear {
+  transform-origin: 50% 100%;
+}
+
+.lily-mouth {
+  transform-origin: 50% 0%;
+}
+
+.lily--trot .lily-leg--bn,
+.lily--trot .lily-leg--ff {
+  animation: lily-step 0.26s ease-in-out infinite alternate;
+}
+
+.lily--trot .lily-leg--bf,
+.lily--trot .lily-leg--fn {
+  animation: lily-step 0.26s ease-in-out infinite alternate-reverse;
+}
+
+.lily--run .lily-leg--bn,
+.lily--run .lily-leg--ff {
+  animation: lily-gallop 0.15s ease-in-out infinite alternate;
+}
+
+.lily--run .lily-leg--bf,
+.lily--run .lily-leg--fn {
+  animation: lily-gallop 0.15s ease-in-out infinite alternate-reverse;
+}
+
+.lily--run .lily-tail {
+  animation-duration: 0.18s;
+}
+
+.lily--run .lily-ear {
+  transform: rotate(-12deg);
+}
+
+.lily--idle .lily-head {
+  transform: rotate(-5deg);
+}
+
+.lily--idle .lily-ear--l {
+  animation: lily-perk 0.9s ease-in-out infinite alternate;
+}
+
+.lily--jump .lily-leg--ff,
+.lily--jump .lily-leg--fn,
+.lily--chomp .lily-leg--ff,
+.lily--chomp .lily-leg--fn {
+  transform: rotate(-38deg);
+}
+
+.lily--jump .lily-leg--bf,
+.lily--jump .lily-leg--bn,
+.lily--chomp .lily-leg--bf,
+.lily--chomp .lily-leg--bn {
+  transform: rotate(32deg);
+}
+
+.lily--jump .lily-shadow,
+.lily--chomp .lily-shadow {
+  opacity: 0;
+}
+
+.lily--chomp .lily-mouth {
+  animation: lily-chomp 0.13s ease-in-out 4 alternate;
+}
+
+@keyframes lily-step {
+  from {
+    transform: rotate(-22deg);
+  }
+  to {
+    transform: rotate(22deg);
+  }
+}
+
+@keyframes lily-gallop {
+  from {
+    transform: rotate(-34deg);
+  }
+  to {
+    transform: rotate(34deg);
+  }
+}
+
+@keyframes lily-wag {
+  from {
+    transform: rotate(-7deg);
+  }
+  to {
+    transform: rotate(11deg);
+  }
+}
+
+@keyframes lily-perk {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(-9deg);
+  }
+}
+
+@keyframes lily-chomp {
+  from {
+    transform: scaleY(1.55);
+  }
+  to {
+    transform: scaleY(0.35);
+  }
+}
+
+@keyframes lily-bob {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(-4px);
+  }
+}

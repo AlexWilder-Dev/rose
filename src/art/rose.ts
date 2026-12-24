@@ -49,6 +49,8 @@ export interface RoseState {
   seed?: number;
   /** horizontal sway of the head in radians-ish (for animation) */
   sway?: number;
+  /** 0..1 — a dramatic, temporary wilt (only for Lily's visit) */
+  wilt?: number;
 }
 
 export interface RoseRenderOptions {
@@ -58,6 +60,8 @@ export interface RoseRenderOptions {
   backdrop?: boolean;
   /** fade the stem into the paper at the bottom */
   fadeStem?: boolean;
+  /** paint the stem and leaves only — someone has eaten the flower */
+  headless?: boolean;
 }
 
 export interface Area {
@@ -264,16 +268,26 @@ interface Drawable {
 
 // ---------------------------------------------------------------------------
 
-export function drawRose(ctx: Ctx, area: Area, state: RoseState, opts: RoseRenderOptions = {}) {
+function wither(t: Tone, k: number, hue = 28): Tone {
+  if (k <= 0) return t;
+  const dh = ((hue - t.h + 540) % 360) - 180;
+  return { h: t.h + dh * k * 0.55, s: t.s * (1 - k * 0.45), l: t.l - k * 7 };
+}
+
+/** Paints the rose and returns where its head is, for anything that wants to interact with it. */
+export function drawRose(ctx: Ctx, area: Area, state: RoseState, opts: RoseRenderOptions = {}): { head: { x: number; y: number } } {
   const quality = opts.quality ?? 'full';
   const layers = quality === 'full' ? 4 : 2;
   const samples = quality === 'full' ? 80 : 52;
   const seed = state.seed ?? 3;
   const bloom = clamp(state.bloom);
   const vit = clamp(state.vitality);
+  const wilt = clamp(state.wilt ?? 0);
   const pal = state.palette;
-  const tones = petalTones(pal, vit);
-  const greens = greenTones(vit);
+  const fresh = petalTones(pal, vit * (1 - wilt * 0.6));
+  const tones = { deep: wither(fresh.deep, wilt), mid: wither(fresh.mid, wilt), light: wither(fresh.light, wilt) };
+  const freshGreens = greenTones(vit * (1 - wilt * 0.5));
+  const greens = { deep: wither(freshGreens.deep, wilt * 0.7, 55), mid: wither(freshGreens.mid, wilt * 0.7, 55), light: wither(freshGreens.light, wilt * 0.7, 55) };
   const { petals, sepals } = specsFor(seed);
   const { x: ax, y: ay, w, h } = area;
 
@@ -283,16 +297,16 @@ export function drawRose(ctx: Ctx, area: Area, state: RoseState, opts: RoseRende
   const px = unit / 400; // a "pixel" at a 400px reference size, for wobble amplitudes
 
   // posture: a thriving rose lifts its face to you; a resting one leans away a little
-  const rest = 1 - vit;
+  const rest = Math.max(1 - vit, wilt);
   const side = seed % 2 === 0 ? 1 : -1;
   const sway = state.sway ?? 0;
-  const roll = side * (0.06 + rest * 0.42) + sway * 0.6;
-  const nod = lerp(0.14, -0.12, rest) * smoothstep(0.1, 0.7, bloom) + lerp(0.0, 0.05, 1 - bloom);
+  const roll = side * (0.06 + rest * 0.42 + wilt * 0.75) + sway * 0.6;
+  const nod = lerp(0.14, -0.12, rest) * smoothstep(0.1, 0.7, bloom) + lerp(0.0, 0.05, 1 - bloom) - wilt * 0.35;
 
   const baseX = ax + w * 0.5;
   const baseY = ay + h * 0.995;
-  const headX = ax + w * 0.5 + side * rest * unit * 0.06 + sway * unit * 0.12;
-  const headY = ay + h * lerp(0.4, 0.36, bloom) + rest * unit * 0.07;
+  const headX = ax + w * 0.5 + side * rest * unit * 0.06 + side * wilt * unit * 0.1 + sway * unit * 0.12;
+  const headY = ay + h * lerp(0.4, 0.36, bloom) + rest * unit * 0.07 + wilt * unit * 0.16;
 
   const elev = lerp(0.24, 0.56, smoothstep(0.25, 1, bloom));
   const cam: Camera = { roll, nod, elev, turn: seed * 0.37, S, ox: headX, oy: headY };
@@ -322,10 +336,17 @@ export function drawRose(ctx: Ctx, area: Area, state: RoseState, opts: RoseRende
 
   // leaves sit behind/beside the stem; draw the far one first
   const leafScale = lerp(0.62, 1, smoothstep(0, 0.6, bloom)) * unit;
-  const leafDroop = rest * 0.55;
+  const leafDroop = Math.max(rest * 0.55, wilt * 0.95);
   paintLeafCluster(ctx, bez, bezTan, 0.34, -side, leafScale * 0.95, leafDroop, greens, seed + 11, px, layers, samples);
   paintStem(ctx, bez, bezTan, S, unit, greens, seed, px, layers, opts.fadeStem ?? true, stemBot[1]);
   paintLeafCluster(ctx, bez, bezTan, 0.56, side, leafScale * 0.82, leafDroop, greens, seed + 23, px, layers, samples);
+
+  const headAt = project(cam, [0, 0.22, 0]);
+  const head = { x: headAt.x, y: headAt.y };
+  if (opts.headless) {
+    if (opts.grain !== false) applyGrain(ctx, area, unit);
+    return { head };
+  }
 
   // --- flower head ----------------------------------------------------------
   const items: Drawable[] = [];
@@ -417,6 +438,7 @@ export function drawRose(ctx: Ctx, area: Area, state: RoseState, opts: RoseRende
   for (const it of items) it.draw(ctx);
 
   if (opts.grain !== false) applyGrain(ctx, area, unit);
+  return { head };
 }
 
 function normalize(v: V3): V3 {

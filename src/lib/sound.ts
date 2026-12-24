@@ -59,3 +59,50 @@ export function chime(kind: 'tick' | 'complete' | 'bloom' = 'complete') {
     [784, 988, 1175, 1568].forEach((f, i) => bell(ac, f, t + i * 0.11, 0.055, 1.6));
   }
 }
+
+/** Lily's little yip: two bright, upward chirps. */
+export function yip() {
+  const ac = audio();
+  if (!ac) return;
+  const t = ac.currentTime + 0.01;
+  for (const [delay, f0, f1] of [
+    [0, 880, 1500],
+    [0.17, 980, 1650],
+  ]) {
+    const o = ac.createOscillator();
+    const g = ac.createGain();
+    o.type = 'triangle';
+    o.frequency.setValueAtTime(f0, t + delay);
+    o.frequency.exponentialRampToValueAtTime(f1, t + delay + 0.05);
+    o.frequency.exponentialRampToValueAtTime(f0 * 0.8, t + delay + 0.13);
+    g.gain.setValueAtTime(0, t + delay);
+    g.gain.linearRampToValueAtTime(0.055, t + delay + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + delay + 0.15);
+    o.connect(g).connect(ac.destination);
+    o.start(t + delay);
+    o.stop(t + delay + 0.17);
+  }
+}
+
+/** Two soft crunches. */
+export function chomp() {
+  const ac = audio();
+  if (!ac) return;
+  const t = ac.currentTime + 0.01;
+  const len = Math.floor(ac.sampleRate * 0.09);
+  const buf = ac.createBuffer(1, len, ac.sampleRate);
+  const d = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2);
+  for (const delay of [0, 0.14]) {
+    const src = ac.createBufferSource();
+    src.buffer = buf;
+    const f = ac.createBiquadFilter();
+    f.type = 'bandpass';
+    f.frequency.value = 1300;
+    f.Q.value = 0.9;
+    const g = ac.createGain();
+    g.gain.value = 0.2;
+    src.connect(f).connect(g).connect(ac.destination);
+    src.start(t + delay);
+  }
+}
