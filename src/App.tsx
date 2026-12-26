@@ -2,7 +2,7 @@ import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { useEffect } from 'react';
 import { PaperBackground, TabBar, ToastHost } from './components/Chrome';
 import { SvgDefs } from './components/Paint';
-import { useTimeOfDayTint } from './lib/hooks';
+import { useAppBadge, useTimeOfDayTint } from './lib/hooks';
 import { requestPersistence, useStore } from './lib/store';
 import { useUI } from './lib/ui';
 import { AddHabitSheet } from './screens/AddHabit';
@@ -19,6 +19,7 @@ import { useReminders } from './reminders/useReminders';
 export function App() {
   useTimeOfDayTint();
   useReminders();
+  useAppBadge();
   const onboarded = useStore((s) => s.settings.onboarded);
   const tab = useUI((s) => s.tab);
   const sheet = useUI((s) => s.sheet);

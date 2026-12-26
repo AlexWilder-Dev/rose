@@ -5,6 +5,7 @@ import { IconChevron, IconGear, SLOT_ICON } from '../components/Icons';
 import { WeekStrip } from '../components/Chrome';
 import { LilyScene, type LilyPhase, type SceneGeometry } from '../components/LilyScene';
 import { RoseCanvas } from '../components/RoseCanvas';
+import { Timeline } from '../components/Timeline';
 import { haptic } from '../lib/haptics';
 import { useReducedMotion } from '../lib/hooks';
 import { dayLong, dayOfWeek, longDate, partOfDay, seedForWeek, shortDate } from '../lib/dates';
@@ -49,6 +50,7 @@ export function Today() {
   const open = useUI((s) => s.open);
   const celebrate = useUI((s) => s.celebrate);
   const lily = useLilyVisit();
+  const view = settings.todayView ?? 'list';
   const week = useWeekSummary();
   const viewDay = viewDayRaw && viewDayRaw <= clock.today && viewDayRaw >= week.start ? viewDayRaw : clock.today;
   const isToday = viewDay === clock.today;
@@ -161,11 +163,27 @@ export function Today() {
           <p className="muted">Nothing is scheduled {isToday ? 'today' : 'for this day'}. Your rose is resting too.</p>
         </div>
       ) : (
-        <div className="slots">
-          {groups.map((g) => (
-            <SlotGroup key={g.slot} slot={g.slot} items={g.items} day={viewDay} current={isToday && g.slot === nowSlot} />
-          ))}
-        </div>
+        <>
+          <div className="viewswitch">
+            <div className="seg seg--compact" role="tablist" aria-label="View">
+              {(['list', 'timeline'] as const).map((v) => (
+                <button key={v} role="tab" aria-pressed={view === v} aria-selected={view === v} onClick={() => useStore.getState().updateSettings({ todayView: v })}>
+                  {view === v && <motion.span layoutId="view-pill" className="seg__pill" />}
+                  {v === 'list' ? 'List' : 'Timeline'}
+                </button>
+              ))}
+            </div>
+          </div>
+          {view === 'timeline' ? (
+            <Timeline items={items} day={viewDay} isToday={isToday} minutes={clock.minutes} />
+          ) : (
+            <div className="slots">
+              {groups.map((g) => (
+                <SlotGroup key={g.slot} slot={g.slot} items={g.items} day={viewDay} current={isToday && g.slot === nowSlot} />
+              ))}
+            </div>
+          )}
+        </>
       )}
     </div>
   );

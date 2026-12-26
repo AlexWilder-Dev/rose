@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { dateKey, minutesOfDay, partOfDay, weekStart } from './dates';
-import { summariseWeek, type Clock, type WeekSummary } from './scoring';
+import { summariseWeek, todayItems, type Clock, type WeekSummary } from './scoring';
 import { useStore } from './store';
 
 /** Current time, refreshed every 30s and whenever the app comes back to the foreground. */
@@ -57,4 +57,25 @@ export function useReducedMotion(): boolean {
     return () => m.removeEventListener?.('change', f);
   }, []);
   return r;
+}
+
+type BadgeNavigator = Navigator & { setAppBadge?: (n?: number) => Promise<void>; clearAppBadge?: () => Promise<void> };
+
+export const badgeSupported = () => typeof navigator !== 'undefined' && 'setAppBadge' in navigator;
+
+/** The number on Rose's home-screen icon: habits still waiting today (iPhone needs notification permission). */
+export function useAppBadge() {
+  const habits = useStore((s) => s.habits);
+  const logs = useStore((s) => s.logs);
+  const enabled = useStore((s) => s.settings.iconBadge !== false);
+  const weekStartsOn = useStore((s) => s.settings.weekStartsOn);
+  const clock = useClock();
+  useEffect(() => {
+    const nav = navigator as BadgeNavigator;
+    if (!nav.setAppBadge) return;
+    if (typeof Notification !== 'undefined' && Notification.permission !== 'granted') return;
+    const left = todayItems(habits, clock.today, logs, weekStartsOn).filter((i) => !i.entry?.skip && i.habit.schedule.type !== 'weekly' && i.fraction < 1).length;
+    if (enabled && left > 0) nav.setAppBadge(left).catch(() => undefined);
+    else nav.clearAppBadge?.().catch(() => undefined);
+  }, [habits, logs, enabled, clock.today, weekStartsOn]);
 }

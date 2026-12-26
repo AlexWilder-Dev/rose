@@ -7,6 +7,11 @@ export interface LibraryHabit {
   name: string;
   emoji: string;
   slot: Slot;
+  /** added once per part of the day listed here */
+  slots?: Slot[];
+  /** checklist items (kind 'steps') */
+  steps?: string[];
+  stepsBySlot?: Partial<Record<Slot, string[]>>;
   kind: HabitKind;
   target: number;
   unit?: string;
@@ -33,6 +38,30 @@ const daily: Schedule = { type: 'daily' };
  * means promising or popular but still being studied.
  */
 export const LIBRARY: LibraryHabit[] = [
+  // ── Morning & evening ─────────────────────────────────────────────────────
+  {
+    id: 'skincare',
+    name: 'Skincare routine',
+    emoji: '🧴',
+    slot: 'morning',
+    slots: ['morning', 'evening'],
+    kind: 'steps',
+    target: 4,
+    step: 1,
+    schedule: daily,
+    color: 'rose',
+    short: 'Morning and evening, step by step',
+    why: 'Daily sunscreen is the best-evidenced thing you can do for your skin: in a four-year trial it measurably slowed skin ageing. At night, retinoids are the best-studied treatment for fine lines and texture. A simple routine you repeat beats a complicated one you skip.',
+    tip: 'Line your products up in the order you use them, so the one in front is always the next step.',
+    source: 'Hughes et al., Annals of Internal Medicine (2013); Mukherjee et al., Clinical Interventions in Aging (2006)',
+    evidence: 'strong',
+    featured: true,
+    stepsBySlot: {
+      morning: ['Cleanser', 'Vitamin C serum', 'Moisturiser', 'SPF 30+'],
+      evening: ['Remove make-up', 'Cleanser', 'Retinol or treatment', 'Moisturiser'],
+    },
+  },
+
   // ── Morning ───────────────────────────────────────────────────────────────
   {
     id: 'morning-light',
@@ -556,4 +585,22 @@ export function searchLibrary(q: string, limit = 4): LibraryHabit[] {
   }).filter((x) => x.s > 0);
   scored.sort((a, b) => b.s - a.s);
   return scored.slice(0, limit).map((x) => x.l);
+}
+
+/** Ready-made checklist steps for skincare, by part of the day. */
+export const SKINCARE_STEPS: Record<'morning' | 'evening' | 'extra', string[]> = {
+  morning: ['Cleanser', 'Water rinse', 'Toner', 'Essence', 'Vitamin C serum', 'Hyaluronic acid', 'Niacinamide', 'Eye cream', 'Moisturiser', 'SPF 30+', 'Lip balm'],
+  evening: ['Remove make-up', 'Cleansing balm', 'Cleanser', 'Exfoliant (AHA/BHA)', 'Toner', 'Retinol or treatment', 'Serum', 'Eye cream', 'Spot treatment', 'Night cream', 'Face oil', 'Lip mask'],
+  extra: ['Face mask', 'Gua sha or face massage', 'Hand cream', 'Body lotion', 'Hair care', 'Brush teeth', 'Floss'],
+};
+
+export const isSkincare = (name: string) => /skin|face|facial|spf|beauty|serum|moistur/i.test(name);
+
+export function skincareSuggestions(slot: Slot): string[] {
+  const base = slot === 'evening' ? SKINCARE_STEPS.evening : slot === 'morning' ? SKINCARE_STEPS.morning : [...SKINCARE_STEPS.morning, ...SKINCARE_STEPS.evening];
+  return [...new Set([...base, ...SKINCARE_STEPS.extra])];
+}
+
+export function defaultSkincareSteps(slot: Slot): string[] {
+  return slot === 'evening' ? ['Remove make-up', 'Cleanser', 'Retinol or treatment', 'Moisturiser'] : ['Cleanser', 'Vitamin C serum', 'Moisturiser', 'SPF 30+'];
 }

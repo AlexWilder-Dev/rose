@@ -5,6 +5,7 @@ import { ROSE_PALETTES } from '../art/rose';
 import { haptic } from '../lib/haptics';
 import { exportData, useStore, type RoseData } from '../lib/store';
 import { useUI } from '../lib/ui';
+import { badgeSupported } from '../lib/hooks';
 import { ReminderSettings } from './ReminderSettings';
 
 function hsl(h: number, s: number, l: number) {
@@ -111,6 +112,9 @@ function SettingsBody() {
           </span>
           <span className="toggle" role="switch" aria-checked={settings.sound} />
         </button>
+        {badgeSupported() && (
+          <BadgeRow on={settings.iconBadge !== false} onToggle={() => update({ iconBadge: settings.iconBadge === false })} />
+        )}
         <button className="row" onClick={() => update({ haptics: !settings.haptics })}>
           <span className="row__main">
             <span className="row__title">Haptics</span>
@@ -180,6 +184,35 @@ function SettingsBody() {
         <p className="muted about__refs">Lally et al. (2010) · Gollwitzer &amp; Sheeran (2006) · Fogg, Tiny Habits (2019) · Yancey &amp; Settles, KDD (2020)</p>
         <p className="muted about__refs">Version 0.1</p>
       </div>
+    </div>
+  );
+}
+
+/** The little number on Rose's icon. iPhone only shows it once notifications are allowed. */
+function BadgeRow({ on, onToggle }: { on: boolean; onToggle: () => void }) {
+  const [perm, setPerm] = useState(() => (typeof Notification !== 'undefined' ? Notification.permission : 'denied'));
+  return (
+    <div className="row">
+      <span className="row__main">
+        <span className="row__title">Habits left on the app icon</span>
+        <span className="row__sub">{perm === 'granted' ? 'A small number on Rose’s icon, like a gentle to-do count' : perm === 'denied' ? 'Allow notifications for Rose in your phone’s Settings to see it' : 'Your phone will ask once, because icon badges count as notifications'}</span>
+      </span>
+      {perm === 'default' ? (
+        <button
+          className="btn btn--soft settings__allow"
+          onClick={async () => {
+            try {
+              setPerm(await Notification.requestPermission());
+            } catch {
+              /* not available here */
+            }
+          }}
+        >
+          Allow
+        </button>
+      ) : (
+        <button className="toggle" role="switch" aria-checked={on && perm === 'granted'} aria-label="Habits left on the app icon" onClick={onToggle} disabled={perm !== 'granted'} />
+      )}
     </div>
   );
 }

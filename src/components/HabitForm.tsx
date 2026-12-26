@@ -1,37 +1,55 @@
 import { AnimatePresence, motion } from 'motion/react';
 import { useState } from 'react';
 import { dayLetter } from '../lib/dates';
-import { SLOT_LABEL } from '../lib/library';
+import { defaultSkincareSteps, isSkincare, SLOT_LABEL, skincareSuggestions } from '../lib/library';
+import { stepId } from '../lib/store';
 import { EMOJI_CHOICES, HABIT_COLORS } from '../lib/theme';
-import { SLOTS, type HabitKind, type Schedule, type Slot } from '../lib/types';
-import { SLOT_ICON } from './Icons';
+import { SLOTS, type HabitKind, type HabitStep, type Schedule, type Slot } from '../lib/types';
+import { IconClose, IconPlus, SLOT_ICON } from './Icons';
 import { Swatch } from './Paint';
 
 export interface HabitDraft {
   name: string;
   emoji: string;
   color: string;
-  slot: Slot;
+  /** one or more parts of the day (creating in several makes one habit per part) */
+  slots: Slot[];
   kind: HabitKind;
   target: number;
   unit: string;
   step: number;
   schedule: Schedule;
   cue: string;
+  /** checklist steps, per part of the day */
+  steps: Partial<Record<Slot, HabitStep[]>>;
 }
+
+const toSteps = (labels: string[]): HabitStep[] => labels.map((label) => ({ id: stepId(), label }));
 
 export const emptyDraft = (): HabitDraft => ({
   name: '',
   emoji: '🌱',
   color: 'rose',
-  slot: 'morning',
+  slots: ['morning'],
   kind: 'check',
   target: 1,
   unit: '',
   step: 1,
   schedule: { type: 'daily' },
   cue: '',
+  steps: {},
 });
+
+/** Fill in checklist steps for any part of the day that has none yet. */
+export function withSteps(d: HabitDraft, slots = d.slots): Partial<Record<Slot, HabitStep[]>> {
+  const out = { ...d.steps };
+  const first = d.slots.map((x) => d.steps[x]).find((x) => x && x.length);
+  for (const sl of slots) {
+    if (out[sl]?.length) continue;
+    out[sl] = isSkincare(d.name) ? toSteps(defaultSkincareSteps(sl)) : first ? first.map((st) => ({ ...st, id: stepId() })) : [];
+  }
+  return out;
+}
 
 type Freq = 'daily' | 'weekdays' | 'days' | 'weekly';
 
@@ -57,23 +75,46 @@ interface Props {
   draft: HabitDraft;
   onChange: (patch: Partial<HabitDraft>, field?: keyof HabitDraft) => void;
   weekStartsOn: 0 | 1;
+  /** let her pick more than one part of the day (when creating) */
+  multiSlot?: boolean;
 }
 
 /** The options under the name. Every choice has a sensible default; nothing is required but the name. */
-export function HabitOptions({ draft, onChange, weekStartsOn }: Props) {
+export function HabitOptions({ draft, onChange, weekStartsOn, multiSlot }: Props) {
   const [showLook, setShowLook] = useState(false);
+  // the first tap replaces the time of day we guessed; after that, taps add or remove
+  const [slotsChosen, setSlotsChosen] = useState(draft.slots.length > 1);
   const freq = freqOf(draft.schedule);
   const dayOrder = weekStartsOn === 1 ? [1, 2, 3, 4, 5, 6, 0] : [0, 1, 2, 3, 4, 5, 6];
 
   return (
     <div className="hform">
       <div className="field">
-        <span className="field__label">When</span>
+        <span className="field__label">{multiSlot ? 'When · pick more than one to do it twice' : 'When'}</span>
         <div className="chips">
           {SLOTS.map((s) => {
             const Icon = SLOT_ICON[s];
+            const on = draft.slots.includes(s);
             return (
-              <button key={s} className="chip" aria-pressed={draft.slot === s} onClick={() => onChange({ slot: s }, 'slot')}>
+              <button
+                key={s}
+                className="chip"
+                aria-pressed={on}
+                onClick={() => {
+                  let slots: Slot[];
+                  if (!multiSlot || (!slotsChosen && !on)) slots = [s];
+                  else if (on) slots = draft.slots.length > 1 ? draft.slots.filter((x) => x !== s) : draft.slots;
+                  else slots = SLOTS.filter((x) => x === s || draft.slots.includes(x));
+                  setSlotsChosen(true);
+                  const patch: Partial<HabitDraft> = { slots };
+                  if (draft.kind === 'steps') {
+                    // moving a single-part checklist keeps its steps
+                    if (!multiSlot && draft.steps[draft.slots[0]]?.length && !draft.steps[s]?.length) patch.steps = { [s]: draft.steps[draft.slots[0]] };
+                    else patch.steps = withSteps({ ...draft, slots }, slots);
+                  }
+                  onChange(patch, 'slots');
+                }}
+              >
                 <Icon />
                 {SLOT_LABEL[s]}
               </button>
@@ -85,13 +126,33 @@ export function HabitOptions({ draft, onChange, weekStartsOn }: Props) {
       <div className="field">
         <span className="field__label">Goal</span>
         <div className="seg">
-          {(['check', 'count'] as const).map((k) => (
-            <button key={k} aria-pressed={draft.kind === k} onClick={() => onChange(k === 'check' ? { kind: k, target: 1, step: 1 } : { kind: k, target: draft.target > 1 ? draft.target : 10, step: draft.step > 1 ? draft.step : 1, unit: draft.unit || 'times' }, 'kind')}>
+          {(['check', 'count', 'steps'] as const).map((k) => (
+            <button
+              key={k}
+              aria-pressed={draft.kind === k}
+              onClick={() =>
+                onChange(
+                  k === 'check'
+                    ? { kind: k, target: 1, step: 1 }
+                    : k === 'count'
+                      ? { kind: k, target: draft.target > 1 ? draft.target : 10, step: draft.step > 1 ? draft.step : 1, unit: draft.unit || 'times' }
+                      : { kind: k, step: 1, steps: withSteps(draft) },
+                  'kind',
+                )
+              }
+            >
               {draft.kind === k && <motion.span layoutId="kind-pill" className="seg__pill" />}
-              {k === 'check' ? 'Just do it' : 'Reach a number'}
+              {k === 'check' ? 'Just do it' : k === 'count' ? 'A number' : 'Checklist'}
             </button>
           ))}
         </div>
+        <AnimatePresence initial={false}>
+          {draft.kind === 'steps' && (
+            <motion.div className="hform__count" initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }}>
+              <StepsEditor draft={draft} onChange={onChange} />
+            </motion.div>
+          )}
+        </AnimatePresence>
         <AnimatePresence initial={false}>
           {draft.kind === 'count' && (
             <motion.div className="hform__count" initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }}>
@@ -216,6 +277,85 @@ export function HabitOptions({ draft, onChange, weekStartsOn }: Props) {
           )}
         </AnimatePresence>
       </div>
+    </div>
+  );
+}
+
+/** Edit the checklist, per part of the day, with ready-made skincare steps to tap in. */
+function StepsEditor({ draft, onChange }: { draft: HabitDraft; onChange: Props['onChange'] }) {
+  const [editSlot, setEditSlot] = useState<Slot>(draft.slots[0]);
+  const [text, setText] = useState('');
+  const slot = draft.slots.includes(editSlot) ? editSlot : draft.slots[0];
+  const steps = draft.steps[slot] ?? [];
+  const setSteps = (next: HabitStep[]) => onChange({ steps: { ...draft.steps, [slot]: next } }, 'steps');
+  const add = (label: string) => {
+    const l = label.trim().slice(0, 40);
+    if (!l || steps.some((st) => st.label.toLowerCase() === l.toLowerCase())) return;
+    setSteps([...steps, { id: stepId(), label: l }]);
+  };
+  const suggestions = isSkincare(draft.name) || steps.length === 0 ? skincareSuggestions(slot).filter((x) => !steps.some((st) => st.label.toLowerCase() === x.toLowerCase())) : [];
+  return (
+    <div className="steps-edit">
+      {draft.slots.length > 1 && (
+        <div className="seg seg--compact steps-edit__slots">
+          {draft.slots.map((sl) => (
+            <button key={sl} aria-pressed={sl === slot} onClick={() => setEditSlot(sl)}>
+              {sl === slot && <motion.span layoutId="steps-slot" className="seg__pill" />}
+              {SLOT_LABEL[sl]} steps
+            </button>
+          ))}
+        </div>
+      )}
+      <ol className="steps-edit__list">
+        {steps.map((st, i) => (
+          <li key={st.id}>
+            <span className="steps-edit__n">{i + 1}</span>
+            <input
+              className="steps-edit__label"
+              value={st.label}
+              aria-label={`Step ${i + 1}`}
+              onChange={(e) => setSteps(steps.map((x) => (x.id === st.id ? { ...x, label: e.target.value.slice(0, 40) } : x)))}
+            />
+            <button className="steps-edit__rm" aria-label={`Remove ${st.label}`} onClick={() => setSteps(steps.filter((x) => x.id !== st.id))}>
+              <IconClose />
+            </button>
+          </li>
+        ))}
+      </ol>
+      <div className="steps-edit__add">
+        <input
+          className="input"
+          value={text}
+          placeholder="Add a step…"
+          enterKeyHint="done"
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') {
+              add(text);
+              setText('');
+            }
+          }}
+        />
+        <button
+          className="steps-edit__plus"
+          aria-label="Add step"
+          onClick={() => {
+            add(text);
+            setText('');
+          }}
+        >
+          <IconPlus />
+        </button>
+      </div>
+      {suggestions.length > 0 && (
+        <div className="chips steps-edit__suggest">
+          {suggestions.map((x) => (
+            <button key={x} className="chip chip--small" onClick={() => add(x)}>
+              + {x}
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

@@ -1,6 +1,6 @@
 import { motion } from 'motion/react';
 import { useEffect, useRef, useState } from 'react';
-import { increment, toggleDone } from '../lib/actions';
+import { increment, tickStep, toggleDone } from '../lib/actions';
 import { dateKey, timeLabel } from '../lib/dates';
 import { formatAmount } from '../lib/parse';
 import type { TodayItem } from '../lib/scoring';
@@ -28,7 +28,10 @@ export function HabitRow({ item, day }: { item: TodayItem; day: string }) {
   const doneText = doneTime ? `Done at ${doneTime}` : 'Done';
 
   let meta: string | null = null;
+  const steps = h.kind === 'steps' ? h.steps ?? [] : [];
+  const ticked = new Set(entry?.skip ? [] : entry?.ticks ?? []);
   if (skipped) meta = 'Resting today';
+  else if (h.kind === 'steps') meta = done ? `${doneText} · all ${steps.length} steps` : `${steps.filter((st) => ticked.has(st.id)).length} of ${steps.length} steps${lastTime ? ` · last at ${lastTime}` : ''}`;
   else if (h.kind === 'count') meta = `${formatAmount(entry?.v ?? 0)} of ${formatAmount(h.target, h.unit)}${doneTime ? ` · done at ${doneTime}` : lastTime ? ` · last at ${lastTime}` : ''}`;
   else if (h.schedule.type === 'weekly') meta = `${done ? `${doneText} · ` : ''}${item.weeklyDone ?? 0} of ${h.schedule.times} this week${item.quotaMet ? ' · bonus round' : ''}`;
   else if (done) meta = doneText;
@@ -56,6 +59,25 @@ export function HabitRow({ item, day }: { item: TodayItem; day: string }) {
           </span>
         )}
       </button>
+      {steps.length > 0 && !skipped && !done && (
+        <div className="habit__steps" role="group" aria-label={`${h.name} steps`}>
+          {steps.map((st) => {
+            const on = ticked.has(st.id);
+            return (
+              <motion.button key={st.id} className={`stepchip ${on ? 'is-on' : ''}`} whileTap={{ scale: 0.94 }} aria-pressed={on} onClick={() => tickStep(h, day, st.id)}>
+                <span className="stepchip__box" aria-hidden>
+                  {on && (
+                    <svg viewBox="0 0 16 16">
+                      <path d="M3.5 8.4 6.6 11.3 12.5 4.9" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+                    </svg>
+                  )}
+                </span>
+                {st.label}
+              </motion.button>
+            );
+          })}
+        </div>
+      )}
       {h.kind === 'count' && !skipped && (
         <motion.button className="habit__plus" whileTap={{ scale: 0.9 }} onClick={() => increment(h, day)} aria-label={`Add ${formatAmount(h.step, h.unit)}`}>
           <IconPlus />

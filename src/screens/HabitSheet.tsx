@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { HabitOptions, scheduleText, type HabitDraft } from '../components/HabitForm';
 import { IconArchive, IconEdit, IconMinus, IconPlus, IconTrash } from '../components/Icons';
 import { Sheet } from '../components/Sheet';
-import { increment, skipToday, tend, toggleDone } from '../lib/actions';
+import { increment, skipToday, tend, tickStep, toggleDone } from '../lib/actions';
 import { addDays, dateKey, dayLetter, dayOfWeek, dayShort, formatClock, shortDate, timeLabel, weekStart } from '../lib/dates';
 import { haptic } from '../lib/haptics';
 import { EVIDENCE_LABEL, libraryById, SLOT_LABEL } from '../lib/library';
@@ -55,7 +55,31 @@ function HabitDetail({ habit: h, day, onEdit, onClose }: { habit: Habit; day: st
 
       {scheduledToday && !h.archivedAt && (
         <div className="hdetail__act card">
-          {h.kind === 'check' ? (
+          {h.kind === 'steps' ? (
+            <div className="checklist">
+              {(h.steps ?? []).map((st, i) => {
+                const on = !skipped && (entry?.ticks ?? []).includes(st.id);
+                return (
+                  <button key={st.id} className={`checklist__row ${on ? 'is-on' : ''}`} onClick={() => tickStep(h, day, st.id)} aria-pressed={on} disabled={skipped}>
+                    <span className="checklist__n">{i + 1}</span>
+                    <span className="checklist__label">{st.label}</span>
+                    <span className="checklist__box" aria-hidden>
+                      {on && (
+                        <svg viewBox="0 0 16 16">
+                          <path d="M3.5 8.4 6.6 11.3 12.5 4.9" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+                        </svg>
+                      )}
+                    </span>
+                  </button>
+                );
+              })}
+              {!skipped && (
+                <button className="link checklist__all" onClick={() => toggleDone(h, day)}>
+                  {done ? 'Untick all' : 'Tick them all'}
+                </button>
+              )}
+            </div>
+          ) : h.kind === 'check' ? (
             <button className={`bigcheck ${done ? 'is-done' : ''}`} onClick={() => toggleDone(h, day)} disabled={skipped}>
               <motion.span className="bigcheck__fill" initial={false} animate={{ scaleX: done ? 1 : 0 }} transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }} />
               <span>{done ? 'Done ✓ · tap to undo' : day === today ? 'Mark as done' : 'Mark as done that day'}</span>
@@ -266,18 +290,21 @@ function EditHabit({ habit: h, onDone, onDeleted }: { habit: Habit; onDone: () =
   const weekStartsOn = useStore((s) => s.settings.weekStartsOn);
   const showToast = useUI((s) => s.showToast);
   const [confirm, setConfirm] = useState(false);
-  const [draft, setDraft] = useState<HabitDraft>({ name: h.name, emoji: h.emoji, color: h.color, slot: h.slot, kind: h.kind, target: h.target, unit: h.unit ?? '', step: h.step, schedule: h.schedule, cue: h.cue ?? '' });
+  const [draft, setDraft] = useState<HabitDraft>({ name: h.name, emoji: h.emoji, color: h.color, slots: [h.slot], kind: h.kind, target: h.target, unit: h.unit ?? '', step: h.step, schedule: h.schedule, cue: h.cue ?? '', steps: h.steps ? { [h.slot]: h.steps } : {} });
+  const slot = draft.slots[0];
+  const steps = draft.kind === 'steps' ? (draft.steps[slot] ?? []).filter((st) => st.label.trim()) : undefined;
   const save = () => {
-    if (!draft.name.trim()) return;
+    if (!draft.name.trim() || (steps && !steps.length)) return;
     updateHabit(h.id, {
       name: draft.name.trim(),
       emoji: draft.emoji,
       color: draft.color,
-      slot: draft.slot,
+      slot,
       kind: draft.kind,
-      target: draft.kind === 'check' ? 1 : draft.target,
+      target: draft.kind === 'check' ? 1 : steps ? steps.length : draft.target,
       unit: draft.kind === 'count' ? draft.unit.trim() || undefined : undefined,
-      step: draft.kind === 'check' ? 1 : Math.min(draft.step, draft.target),
+      step: draft.kind === 'count' ? Math.min(draft.step, draft.target) : 1,
+      steps,
       schedule: draft.schedule,
       cue: draft.cue.trim() || undefined,
     });

@@ -899,3 +899,187 @@
     transform: translateY(-4px);
   }
 }
+
+/* ── Checklist habits ──────────────────────────────────────────────────── */
+
+.habit {
+  flex-wrap: wrap;
+}
+
+.habit__steps {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0 4px 6px 62px;
+  margin-top: -4px;
+}
+
+.stepchip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 11px 0 7px;
+  border-radius: 999px;
+  font-size: 13.5px;
+  font-weight: 550;
+  color: var(--ink-2);
+  background: rgba(255, 252, 248, 0.9);
+  box-shadow: inset 0 0 0 1px var(--line);
+  transition: background 0.25s, color 0.25s, box-shadow 0.25s;
+}
+
+.stepchip__box {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  box-shadow: inset 0 0 0 1.5px var(--hc-deep);
+  color: #fff;
+  flex: none;
+}
+
+.stepchip__box svg {
+  width: 12px;
+  height: 12px;
+}
+
+.stepchip.is-on {
+  color: var(--ink);
+  background: var(--hc-soft);
+  box-shadow: none;
+}
+
+.stepchip.is-on .stepchip__box {
+  background: var(--hc-deep);
+  box-shadow: none;
+}
+
+/* ── Today: list / timeline ────────────────────────────────────────────── */
+
+.viewswitch {
+  display: flex;
+  justify-content: flex-end;
+  margin: 16px 0 2px;
+}
+
+.viewswitch .seg {
+  width: 200px;
+}
+
+.tl {
+  position: relative;
+  margin-top: 10px;
+  display: grid;
+  gap: 10px;
+}
+
+/* the rail */
+.tl::before {
+  content: '';
+  position: absolute;
+  left: 53px;
+  top: 14px;
+  bottom: 14px;
+  width: 2px;
+  border-radius: 2px;
+  background: linear-gradient(to bottom, rgba(217, 127, 144, 0.35), rgba(142, 168, 136, 0.35) 55%, rgba(139, 116, 176, 0.35));
+}
+
+.tl__node,
+.tl__now,
+.tl__group {
+  position: relative;
+  display: grid;
+  grid-template-columns: 46px 16px minmax(0, 1fr);
+  align-items: center;
+  column-gap: 6px;
+}
+
+.tl__time {
+  font-size: 12.5px;
+  font-weight: 650;
+  color: var(--ink-2);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.tl__node.is-planned .tl__time {
+  color: var(--ink-3);
+  font-weight: 550;
+}
+
+.tl__dot {
+  justify-self: center;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--paper);
+  box-shadow: inset 0 0 0 2px rgba(217, 127, 144, 0.55);
+  z-index: 1;
+}
+
+.tl__dot.is-done {
+  background: radial-gradient(circle at 40% 35%, #eab0bb, #c76c82);
+  box-shadow: 0 0 0 3px var(--paper);
+}
+
+.tl__dot--soft {
+  box-shadow: inset 0 0 0 2px rgba(139, 116, 176, 0.45);
+}
+
+.tl__card {
+  min-width: 0;
+}
+
+.tl__now {
+  height: 22px;
+}
+
+.tl__now .tl__time {
+  color: var(--rose-deep);
+}
+
+.tl__nowdot {
+  justify-self: center;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--rose);
+  box-shadow: 0 0 0 4px rgba(217, 127, 144, 0.22);
+  z-index: 1;
+}
+
+.tl__nowline {
+  height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, rgba(217, 127, 144, 0.7), rgba(217, 127, 144, 0));
+}
+
+.tl__nowtag {
+  position: absolute;
+  right: 4px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--rose-deep);
+}
+
+.tl__group {
+  margin-top: 6px;
+}
+
+.tl__grouplabel {
+  font-family: var(--font-display);
+  font-variation-settings: 'SOFT' 100;
+  font-size: 17px;
+  color: var(--ink-2);
+}
+
+.tl .habit__steps {
+  padding-left: 8px;
+}

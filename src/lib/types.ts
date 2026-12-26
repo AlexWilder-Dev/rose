@@ -6,7 +6,13 @@ export type Schedule =
   | { type: 'days'; days: number[] } // 0 = Sunday … 6 = Saturday
   | { type: 'weekly'; times: number };
 
-export type HabitKind = 'check' | 'count';
+export type HabitKind = 'check' | 'count' | 'steps';
+
+/** one item of a checklist habit, e.g. "Vitamin C serum" */
+export interface HabitStep {
+  id: string;
+  label: string;
+}
 
 export interface Habit {
   id: string;
@@ -19,6 +25,8 @@ export interface Habit {
   unit?: string;
   /** amount added by one tap of “+” */
   step: number;
+  /** checklist items (kind 'steps'); target is their count */
+  steps?: HabitStep[];
   schedule: Schedule;
   /** accent key from HABIT_COLORS */
   color: string;
@@ -42,6 +50,8 @@ export interface DayEntry {
   doneAt?: number;
   /** a planned rest — not expected that day */
   skip?: boolean;
+  /** which checklist steps are ticked (kind 'steps') */
+  ticks?: string[];
 }
 
 /** date key → habit id → entry */
@@ -94,6 +104,9 @@ export interface Settings {
   haptics: boolean;
   reminders: ReminderSettings;
   onboarded: boolean;
+  todayView?: 'list' | 'timeline';
+  /** show how many habits are left today on the app icon */
+  iconBadge?: boolean;
 }
 
 export interface BanditArm {

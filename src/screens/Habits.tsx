@@ -117,7 +117,7 @@ function HabitListItem({ habit: h }: { habit: Habit }) {
           <span className="row__title">{h.name}</span>
           <span className="row__sub">
             {scheduleText(h.schedule)}
-            {h.kind === 'count' ? ` · ${formatAmount(h.target, h.unit)}` : ''} · {strength.label.toLowerCase()}
+            {h.kind === 'count' ? ` · ${formatAmount(h.target, h.unit)}` : h.kind === 'steps' ? ` · ${h.steps?.length ?? 0} steps` : ''} · {strength.label.toLowerCase()}
           </span>
           <span className="hlist__strength" aria-label={`Strength ${Math.round(strength.value * 100)}%`}>
             <span style={{ width: `${Math.max(4, strength.value * 100)}%`, background: c.base }} />

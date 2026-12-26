@@ -14,11 +14,11 @@ const DAY_DONE_LINES = [
 ];
 
 /** Set a habit's value for a day, with the feedback that makes it feel good. */
-export function tend(h: Habit, day: string, value: number) {
+export function tend(h: Habit, day: string, value: number, ticks?: string[]) {
   const s = useStore.getState();
   const before = fraction(h, s.logs[day]?.[h.id]);
   const dayBefore = dayProgress(s.habits, day, s.logs);
-  s.setValue(day, h.id, value);
+  s.setValue(day, h.id, value, ticks);
   const after = useStore.getState();
   const now = fraction(h, after.logs[day]?.[h.id]);
 
@@ -45,7 +45,21 @@ export function tend(h: Habit, day: string, value: number) {
 export function toggleDone(h: Habit, day: string) {
   const e = useStore.getState().logs[day]?.[h.id];
   const done = fraction(h, e) >= 1;
+  if (h.kind === 'steps') {
+    const all = (h.steps ?? []).map((st) => st.id);
+    tend(h, day, done ? 0 : all.length, done ? [] : all);
+    return;
+  }
   tend(h, day, done ? 0 : h.target);
+}
+
+/** Tick or untick one step of a checklist habit. */
+export function tickStep(h: Habit, day: string, stepId: string) {
+  const e = useStore.getState().logs[day]?.[h.id];
+  const valid = new Set((h.steps ?? []).map((st) => st.id));
+  const ticks = (e?.skip ? [] : e?.ticks ?? []).filter((id) => valid.has(id));
+  const next = ticks.includes(stepId) ? ticks.filter((id) => id !== stepId) : [...ticks, stepId];
+  tend(h, day, next.length, next);
 }
 
 export function increment(h: Habit, day: string, dir: 1 | -1 = 1) {

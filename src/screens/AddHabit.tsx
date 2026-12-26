@@ -1,10 +1,11 @@
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { emptyDraft, HabitOptions, scheduleText, type HabitDraft } from '../components/HabitForm';
+import { emptyDraft, HabitOptions, scheduleText, withSteps, type HabitDraft } from '../components/HabitForm';
+import { stepId } from '../lib/store';
 import { IconCheck, IconChevron, IconPlus, SLOT_ICON } from '../components/Icons';
 import { Sheet } from '../components/Sheet';
 import { haptic } from '../lib/haptics';
-import { EVIDENCE_LABEL, LIBRARY, searchLibrary, SLOT_LABEL, type Evidence, type LibraryHabit } from '../lib/library';
+import { EVIDENCE_LABEL, isSkincare, LIBRARY, searchLibrary, SLOT_LABEL, type Evidence, type LibraryHabit } from '../lib/library';
 import { formatAmount, parseHabit } from '../lib/parse';
 import { useStore } from '../lib/store';
 import { SLOTS, type Slot } from '../lib/types';
@@ -67,7 +68,13 @@ export function AddHabitSheet({ open, mode, prefill, onClose }: { open: boolean;
 }
 
 function draftFromLibrary(l: LibraryHabit): HabitDraft {
-  return { name: l.name, emoji: l.emoji, color: l.color, slot: l.slot, kind: l.kind, target: l.target, unit: l.unit ?? '', step: l.step, schedule: l.schedule, cue: l.cue ?? '' };
+  const slots = l.slots ?? [l.slot];
+  const steps: HabitDraft['steps'] = {};
+  for (const sl of slots) {
+    const labels = l.stepsBySlot?.[sl] ?? l.steps;
+    if (labels) steps[sl] = labels.map((label) => ({ id: stepId(), label }));
+  }
+  return { name: l.name, emoji: l.emoji, color: l.color, slots, kind: l.kind, target: l.target, unit: l.unit ?? '', step: l.step, schedule: l.schedule, cue: l.cue ?? '', steps };
 }
 
 function CreateForm({ prefill, fromLibrary, onDone }: { prefill?: string; fromLibrary: LibraryHabit | null; onDone: () => void }) {
@@ -75,7 +82,7 @@ function CreateForm({ prefill, fromLibrary, onDone }: { prefill?: string; fromLi
   const weekStartsOn = useStore((s) => s.settings.weekStartsOn);
   const habits = useStore((s) => s.habits);
   const showToast = useUI((s) => s.showToast);
-  const [draft, setDraft] = useState<HabitDraft>(() => (fromLibrary ? draftFromLibrary(fromLibrary) : { ...emptyDraft(), slot: defaultSlot() }));
+  const [draft, setDraft] = useState<HabitDraft>(() => (fromLibrary ? draftFromLibrary(fromLibrary) : { ...emptyDraft(), slots: [defaultSlot()] }));
   const [libraryId, setLibraryId] = useState<string | undefined>(fromLibrary?.id);
   const touched = useRef(new Set<keyof HabitDraft>());
   const [example, setExample] = useState(0);
@@ -99,14 +106,17 @@ function CreateForm({ prefill, fromLibrary, onDone }: { prefill?: string; fromLi
       const t = touched.current;
       if (!t.has('emoji')) next.emoji = p.emoji;
       if (!t.has('color')) next.color = p.color;
-      if (!t.has('slot') && p.slot) next.slot = p.slot;
+      if (!t.has('slots') && p.slot) next.slots = [p.slot];
       if (!t.has('schedule') && p.schedule) next.schedule = p.schedule;
       if (!t.has('kind') && !t.has('target')) {
         next.kind = p.kind;
         next.target = p.target;
         next.step = p.step;
         next.unit = p.unit ?? (p.kind === 'count' ? d.unit : '');
+        // "skincare" reads best as a checklist of steps
+        if (isSkincare(name) && /routine|skin ?care/i.test(name)) next.kind = 'steps';
       }
+      if (next.kind === 'steps') next.steps = withSteps(next);
       return next;
     });
   };
@@ -130,24 +140,30 @@ function CreateForm({ prefill, fromLibrary, onDone }: { prefill?: string; fromLi
   };
 
   const parsedName = draft.name.trim().length > 0 ? parseHabit(draft.name).name : '';
-  const canSave = parsedName.length > 0;
+  const stepsOk = draft.kind !== 'steps' || draft.slots.every((sl) => (draft.steps[sl]?.filter((st) => st.label.trim()).length ?? 0) > 0);
+  const canSave = parsedName.length > 0 && stepsOk;
 
   const save = () => {
     if (!canSave) return;
     const name = libraryId ? draft.name.trim() : parsedName;
-    addHabit({
-      name,
-      emoji: draft.emoji,
-      color: draft.color,
-      slot: draft.slot,
-      kind: draft.kind,
-      target: draft.kind === 'check' ? 1 : draft.target,
-      unit: draft.kind === 'count' ? draft.unit.trim() || undefined : undefined,
-      step: draft.kind === 'check' ? 1 : Math.min(draft.step, draft.target),
-      schedule: draft.schedule,
-      cue: draft.cue.trim() || undefined,
-      libraryId,
-    });
+    // one habit per part of the day she picked, each with its own checklist
+    for (const slot of draft.slots) {
+      const steps = draft.kind === 'steps' ? (draft.steps[slot] ?? []).filter((st) => st.label.trim()) : undefined;
+      addHabit({
+        name,
+        emoji: draft.emoji,
+        color: draft.color,
+        slot,
+        kind: draft.kind,
+        target: draft.kind === 'check' ? 1 : steps ? steps.length : draft.target,
+        unit: draft.kind === 'count' ? draft.unit.trim() || undefined : undefined,
+        step: draft.kind === 'count' ? Math.min(draft.step, draft.target) : 1,
+        steps,
+        schedule: draft.schedule,
+        cue: draft.cue.trim() || undefined,
+        libraryId,
+      });
+    }
     haptic('success');
     showToast(`${draft.emoji} ${name} is planted`);
     onDone();
@@ -177,8 +193,9 @@ function CreateForm({ prefill, fromLibrary, onDone }: { prefill?: string; fromLi
       <p className="create__summary">
         {canSave ? (
           <>
-            {SLOT_LABEL[draft.slot]} · {scheduleText(draft.schedule)}
+            {draft.slots.map((sl) => SLOT_LABEL[sl]).join(' & ')} · {scheduleText(draft.schedule)}
             {draft.kind === 'count' && ` · ${formatAmount(draft.target, draft.unit)}`}
+            {draft.kind === 'steps' && ` · ${draft.slots.map((sl) => draft.steps[sl]?.length ?? 0).join(' + ')} steps`}
           </>
         ) : (
           'Type it the way you’d say it. I’ll work out the details.'
@@ -202,7 +219,7 @@ function CreateForm({ prefill, fromLibrary, onDone }: { prefill?: string; fromLi
         )}
       </AnimatePresence>
 
-      <HabitOptions draft={draft} onChange={onChange} weekStartsOn={weekStartsOn} />
+      <HabitOptions draft={draft} onChange={onChange} weekStartsOn={weekStartsOn} multiSlot />
 
       <div className="create__foot">
         <button className="btn btn--primary btn--block" disabled={!canSave} onClick={save}>

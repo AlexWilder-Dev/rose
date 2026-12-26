@@ -39,7 +39,7 @@ interface Actions {
   restoreHabit: (id: string) => void;
   deleteHabit: (id: string) => void;
   reorder: (ids: string[]) => void;
-  setValue: (day: string, id: string, v: number) => void;
+  setValue: (day: string, id: string, v: number, ticks?: string[]) => void;
   toggleSkip: (day: string, id: string) => void;
   /** correct when a habit was done (minutes after midnight on that day) */
   setDoneTime: (day: string, id: string, minutes: number) => void;
@@ -58,6 +58,7 @@ interface Actions {
 export type Store = RoseData & Actions;
 
 const uid = () => Math.random().toString(36).slice(2, 9) + Date.now().toString(36).slice(-3);
+export const stepId = () => Math.random().toString(36).slice(2, 8);
 
 const initial = (): RoseData => ({
   habits: [],
@@ -81,20 +82,28 @@ export const useStore = create<Store>()(
         return id;
       },
 
-      addFromLibrary: (l) =>
-        get().addHabit({
-          name: l.name,
-          emoji: l.emoji,
-          slot: l.slot,
-          kind: l.kind,
-          target: l.target,
-          unit: l.unit,
-          step: l.step,
-          schedule: l.schedule,
-          color: l.color,
-          cue: l.cue,
-          libraryId: l.id,
-        }),
+      addFromLibrary: (l) => {
+        // some ideas live in more than one part of the day (skincare: morning and evening)
+        const ids = (l.slots ?? [l.slot]).map((slot) => {
+          const labels = l.stepsBySlot?.[slot] ?? l.steps;
+          const steps = labels?.map((label) => ({ id: stepId(), label }));
+          return get().addHabit({
+            name: l.name,
+            emoji: l.emoji,
+            slot,
+            kind: l.kind,
+            target: steps ? steps.length : l.target,
+            unit: l.unit,
+            step: l.step,
+            steps,
+            schedule: l.schedule,
+            color: l.color,
+            cue: l.cue,
+            libraryId: l.id,
+          });
+        });
+        return ids[0];
+      },
 
       updateHabit: (id, patch) => set((s) => ({ habits: s.habits.map((h) => (h.id === id ? { ...h, ...patch } : h)) })),
 
@@ -133,13 +142,14 @@ export const useStore = create<Store>()(
           }),
         })),
 
-      setValue: (day, id, v) =>
+      setValue: (day, id, v, ticks) =>
         set((s) => {
           const prev = s.logs[day]?.[id];
           const target = s.habits.find((h) => h.id === id)?.target ?? 1;
           const now = Date.now();
           const onTheDay = day === dateKey(new Date(now));
           const entry: DayEntry = { v: Math.max(0, Math.round(v * 1000) / 1000), at: now };
+          if (ticks) entry.ticks = ticks;
           // only things ticked off on the day itself teach Rose her rhythm
           if (onTheDay) entry.t = minutesOfDay(new Date(now));
           else if (prev?.t !== undefined) entry.t = prev.t;
